@@ -1,110 +1,109 @@
-# Web Azure Storage Portal
+# Azure Storage Portal
 
-Provides blob uploads, text file uploads and customer table insertion with a queue service model.
+Provides MVC forms for private blob uploads, named text files, order queue messages and customer table records.
 
-## Implemented behavior and limitations
+## Implemented behavior
 
-Provides blob uploads, text file uploads and customer table insertion with a queue service model.
+The home page links to `/Blob`, `/File/Upload`, `/Queue` and `/Customer/Create`. Blob uploads use the selected basename and replace same-name blobs. File uploads create or replace a named UTF-8 file. Orders receive a generated ID and are serialized to a Base64-encoded JSON queue message. Customer records use a generated row key and the Customer partition. The relevant container, share, queue or table is created on the first submission if absent.
 
-Queue UI is incomplete; requires Azure services and route/view integration verification. Live database/storage workflows were not exercised because external services and local credentials were not supplied.
+## Technology and structure
 
-## Technology and architecture
-
-- Language: C#.
-- Framework: ASP.NET Core MVC.
-- Application type: Web application.
-- Target framework(s): net8.0.
-- Build system: .NET SDK / MSBuild.
-
-HTTP requests flow through controllers/page handlers and their model/service classes.
+C# / .NET 8; ASP.NET Core MVC. Build system: .NET SDK / MSBuild.
 
 Entry points: `Program.cs`.
 
-## Important structure
+Project: `Project-CLDV6212-POE.csproj`.
 
-- `Project-CLDV6212-POE.csproj`
-- `Project-CLDV6212-POE.sln`
-- `Controllers/`
-- `Models/`
-- `Views/`
+`Controllers/` handles HTTP requests; `Models/` defines input/entities; `Views/` contains Razor forms. Storage services call the Azure SDK only when an operation is submitted. `StorageSettings.cs` and `StorageErrorFilter.cs` handle missing or invalid configuration.
 
-## Prerequisites and setup
-
-Install a .NET SDK compatible with the target framework listed above.  Clone the repository and run commands from its root.
-
-### Restore dependencies
-
-```powershell
-dotnet restore "Project-CLDV6212-POE.csproj"
-```
-
-Declared dependencies:
+Declared packages:
 
 - `Azure.Data.Tables` 12.9.0
+
 - `Azure.Storage.Blobs` 12.21.2
+
 - `Azure.Storage.Files.Shares` 12.19.1
+
 - `Azure.Storage.Queues` 12.19.1
 
-### Build
+## Prerequisites
+
+Install the .NET 8 SDK and restore the declared packages. Supply your own Azure Storage account and resource names. A general-purpose account supporting the required services is suitable; the connection string must permit resource creation and the documented data operations. No original account, subscription, endpoint or key is supplied.
+
+## Configure your own storage
+
+Run commands from the repository root. Copy the example, then edit only the ignored local file:
 
 ```powershell
+
+Copy-Item appsettings.Local.example.json appsettings.Local.json
+
+```
+
+The example deliberately leaves account-specific values empty:
+
+```json
+
+{
+  "AzureStorage": {
+    "ConnectionString": "",
+    "BlobContainerName": "",
+    "FileShareName": "",
+    "QueueName": "",
+    "TableName": ""
+  }
+}
+
+```
+
+Set `AzureStorage.ConnectionString` to your own Storage account connection string. Set each resource name to a name you control. Existing configuration files contain no usable credential; do not place secrets in tracked `appsettings.json`. Environment variables override the local file:
+
+- `AzureStorage__ConnectionString`
+
+- `AzureStorage__BlobContainerName`
+
+- `AzureStorage__FileShareName`
+
+- `AzureStorage__QueueName`
+
+- `AzureStorage__TableName`
+
+The application starts and displays its forms without storage configuration. A storage submission without a required setting returns HTTP 503 naming the missing setting. Invalid connection strings or Azure SDK errors return a generic HTTP 502 response without credential values.
+
+Resource names must satisfy the relevant Azure service rules. Choose lowercase container/share/queue names; table names use letters and numbers and start with a letter. Use a private blob container. No SQL database, migrations or external dataset is needed. The records or text described above are supplied through the forms or query parameters.
+
+Azure Files requires a real Azure Files service for deployment. Azurite does not implement Files.
+
+## Install and build
+
+```powershell
+
+dotnet restore "Project-CLDV6212-POE.csproj"
+
 dotnet build "Project-CLDV6212-POE.csproj"
+
 ```
 
-### Tests
+## Test and run
 
-No automated test project is included. A successful build is not a functional test.
-
-### Run
+No automated test project is included, so there is no repository test-suite command. Compilation is checked with the build command above. For a manual functional check, start the app, submit synthetic data using the documented route, and inspect your own storage resource. Never test using credentials copied from someone else.
 
 ```powershell
-dotnet run --project "Project-CLDV6212-POE.csproj" --no-launch-profile
+
+dotnet run --project "Project-CLDV6212-POE.csproj" --no-launch-profile --urls http://localhost:5080
+
 ```
 
-## Environment and local configuration
+## Verification and current limitations
 
-- `AzureFileStorage__AccountKey`: supply a local value.
-- `AzureFileStorage__AccountName`: supply a local value.
-- `AzureFileStorage__FileShareName`: supply a local value.
-- `AzureQueueSettings__QueueName`: supply a local value.
-- `AzureStorage__ConnectionString`: supply a local value.
-- `ConnectionStrings__AzureBlobStorage`: supply a local value.
-- `ConnectionStrings__AzureQueueConnectionString`: supply a local value.
+Verified on 2026-09-10: the .NET 8 build passed. The web app started without credentials, its form routes returned HTTP 200, and submitting without configuration returned HTTP 503. Actual storage service calls were checked locally.
 
-Configuration files: `appsettings.Development.json`, `appsettings.json`. Replace placeholder values locally; use environment variables for secret values. ASP.NET Core maps double underscores in environment variable names to nested configuration keys.
+Across the Azure projects, 22 local storage/configuration checks and 16 HTTP checks passed. Blob, Queue and Table operations used Azurite with a newly generated temporary test key; Files operations used a local protocol stub that checked the payload and signed test-account requests. No real Azure account or former third-party API was contacted. Live cloud permissions, deployment and Azure Files service behavior remain unverified.
 
-Example (PowerShell):
+No sign-in, authorization policy, queue consumer, customer editing/listing or payment processing is implemented. Azure Files uses a single upload range intended for small text. Blob upload returns a resource URL, not a public or signed URL. The existing queue form is now wired to its controller.
 
-```powershell
-$env:AzureFileStorage__AccountKey = "REPLACE_WITH_LOCAL_CONFIGURATION"
-$env:AzureFileStorage__AccountName = "REPLACE_WITH_LOCAL_CONFIGURATION"
-$env:AzureFileStorage__FileShareName = "REPLACE_WITH_LOCAL_CONFIGURATION"
-$env:AzureQueueSettings__QueueName = "REPLACE_WITH_LOCAL_CONFIGURATION"
-$env:AzureStorage__ConnectionString = "REPLACE_WITH_LOCAL_CONFIGURATION"
-$env:ConnectionStrings__AzureBlobStorage = "REPLACE_WITH_LOCAL_CONFIGURATION"
-$env:ConnectionStrings__AzureQueueConnectionString = "REPLACE_WITH_LOCAL_CONFIGURATION"
-```
+## Security and excluded configuration
 
-## Database, datasets and external systems
+Original third-party credentials, account identifiers and deployment-specific configuration are not supplied. Each user must configure resources they own. Local settings, publishing profiles, private certificates, build output and machine-specific files are ignored. Do not commit real connection strings or keys. Published commit history was scanned as well as staged files.
 
-No external dataset or database is required; sample data is defined in source.
-
-Azure integration requires the configured storage account/resources. Storage functions and queue/table code create resources only where their source explicitly calls CreateIfNotExists. Azure Files shares must already exist. No production services were invoked during verification.
-
-## Verification
-
-Build passed but no meaningful tests exist. Verified on Windows on 2026-09-10 using the declared project files. No automated test suite was present; compilation alone does not prove runtime behavior.
-
-Repairs made in the sanitized copy:
-
-- Correct stale Razor model namespace.
-- Remove namespace incorrectly used as a Razor model type.
-- Bind the existing customer view model.
-- Register file services before building the container; correct the queue configuration key.
-- Correct upload guard and resolve the supplied blob form.
-- Resolve the supplied file-upload view.
-- Resolve the supplied customer creation and success views.
-
-## Security and privacy
-
-Original Git metadata, build output, dependency caches, user settings, deployment profiles and private signing material are excluded. Machine-specific configuration, embedded credentials and personal identifiers were removed or replaced where present. Required source, designer resources, migrations and assets remain in their original relative structure except privacy-safe identifier substitutions and companion-test grouping. Populate local credentials through the configuration described above; never commit real secrets. The ignore rules exclude local secret files. Third-party frontend assets are retained where the pages depend on them and marked as vendored.
+This is a learning application. Web forms have no complete authentication/authorization workflow and some lack antiforgery enforcement; restrict access before exposing a deployment. Function demos accept data in query strings, which can be recorded in HTTP logs; use synthetic, non-sensitive test data. No production-hardening claim is made.

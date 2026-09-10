@@ -24,7 +24,7 @@ namespace Project_CLDV6212_POE.Controllers.Blob
         {
             if (file != null && file.Length > 0)
             {
-                var result = await _azureBlobService.UploadFileAsync(file, "Projectcontainertest");
+                var result = await _azureBlobService.UploadFileAsync(file);
                 ViewBag.Message = "Upload successfully";
             }
             return View("~/Views/Blob/BlobUpload.cshtml");
